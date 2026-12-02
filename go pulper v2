@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101713">
+<title>Go Pulper V2</title>
+<style>
+:root{--bg:#101713;--panel:#1b2820;--green:#315b3e;--sage:#a8c5a9;--text:#f2f5ef;--muted:#9eaea1;--line:#35483a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif;padding:18px 13px 45px}
+main{max-width:760px;margin:auto}
+header{padding:12px 3px 20px}
+.logo{font-size:27px;font-weight:900;letter-spacing:2px}
+.sub{font-size:10px;letter-spacing:2px;color:var(--sage);margin-top:5px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:14px;margin:12px 0}
+h2{font-size:15px;margin:2px 0 13px}
+label{display:block;color:var(--muted);font-size:11px;margin:10px 0 5px}
+input,select{width:100%;min-width:0;background:#101913;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:11px;font-size:13px}
+button{border:0;border-radius:9px;padding:11px 13px;font-weight:bold;cursor:pointer}
+.primary{background:var(--sage);color:#102015}
+.secondary{background:#2a3b30;color:var(--text)}
+.danger{background:#4a2d2d;color:#ffdada}
+.add{width:100%;background:#263d2c;color:var(--sage);margin-top:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap}
+.toolbar button{flex:1}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 95px 32px;gap:6px;margin:9px 0}
+.row.fee{grid-template-columns:minmax(0,1fr) 75px 85px 32px}
+.row input,.row select{padding:9px 6px;font-size:12px}
+.row button{padding:5px}
+.formula{margin:4px 0 10px 0}
+.formula input{font-family:monospace;font-size:12px}
+.key{font-size:10px;color:var(--sage);margin:3px 0 0 2px}
+.small{font-size:11px;color:var(--muted);line-height:1.5}
+.metric{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
+.metric:last-child{border:0}
+.big{font-size:28px;font-weight:800;color:var(--sage);margin:7px 0 12px}
+.result{border-color:#55765c;background:#203528}
+.error{color:#ffaaaa;font-size:11px;margin-top:4px}
+.section-title{display:flex;justify-content:space-between;align-items:center}
+@media(max-width:430px){.row{grid-template-columns:minmax(0,1fr) 78px 30px}.row.fee{grid-template-columns:minmax(0,1fr) 62px 72px 30px}.row input,.row select{font-size:11px}}
+@media print{body{background:white;color:#111}.card{background:white;color:#111;border:1px solid #bbb}.add,.toolbar,.danger{display:none}input,select{background:white;color:#111}.big{color:#245b32}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="logo">GO PULPER</div>
+ <div class="sub">PULANG PERGI COFFEE · HPP MANAGEMENT</div>
+ <p class="small">V2 · Flexible product & formula calculator</p>
+</header>
+
+<section class="card">
+ <h2>01 · Dashboard Produk</h2>
+ <label>Pilih produk</label>
+ <div class="grid">
+  <select id="productSelect"></select>
+  <button class="primary" id="addProduct">+ Produk</button>
+ </div>
+ <div class="toolbar" style="margin-top:10px">
+  <button class="secondary" id="renameProduct">Ubah nama</button>
+  <button class="danger" id="deleteProduct">Hapus produk</button>
+ </div>
+ <label>Gramasi produk</label>
+ <div class="grid">
+  <select id="sizeSelect"></select>
+  <button class="primary" id="addSize">+ Gramasi</button>
+ </div>
+ <div class="toolbar" style="margin-top:10px">
+  <button class="secondary" id="renameSize">Ubah gramasi</button>
+  <button class="danger" id="deleteSize">Hapus gramasi</button>
+ </div>
+ <p class="small">Setiap gramasi memiliki konfigurasi biaya sendiri. Gunakan referensi rumus untuk mengambil nilai dari kolom lain.</p>
+</section>
+
+<section class="card">
+ <h2>02 · Informasi Penjualan</h2>
+ <div class="grid">
+  <div><label>Jumlah produk</label><input id="qty" type="number" min="1" value="1"></div>
+  <div><label>Harga jual per produk (Rp)</label><input id="price" type="number" min="0" value="0"></div>
+ </div>
+</section>
+
+<section class="card">
+ <h2>03 · Biaya Produksi</h2>
+ <div id="production"></div>
+ <button class="add" data-add="production">+ Tambah kolom produksi</button>
+</section>
+
+<section class="card">
+ <h2>04 · Biaya Pesanan & Pengiriman</h2>
+ <div id="order"></div>
+ <button class="add" data-add="order">+ Tambah kolom pesanan</button>
+</section>
+
+<section class="card">
+ <h2>05 · Potongan Marketplace</h2>
+ <div id="fees"></div>
+ <button class="add" data-add="fees">+ Tambah potongan marketplace</button>
+ <p class="small">Potongan manual dapat berupa persentase atau nominal. Jika memakai rumus, hasil rumus dianggap nominal rupiah.</p>
+</section>
+
+<section class="card result">
+ <h2>06 · Hasil Perhitungan</h2>
+ <div class="small">HPP produksi per produk</div>
+ <div class="big" id="hpp">Rp0</div>
+ <div class="metric"><span>Biaya pesanan</span><b id="orderResult">Rp0</b></div>
+ <div class="metric"><span>Potongan marketplace</span><b id="feeResult">Rp0</b></div>
+ <div class="metric"><span>Total modal per produk</span><b id="modal">Rp0</b></div>
+ <div class="metric"><span>Keuntungan bersih per produk</span><b id="profit">Rp0</b></div>
+ <div class="metric"><span>Margin bersih</span><b id="margin">0%</b></div>
+ <div class="metric"><span>Total keuntungan pesanan</span><b id="allProfit">Rp0</b></div>
+ <div class="metric"><span>Total omzet</span><b id="revenue">Rp0</b></div>
+ <div id="formulaErrors" class="error"></div>
+</section>
+
+<section class="card">
+ <h2>07 · Referensi Rumus</h2>
+ <p class="small">Setiap kolom memiliki kode unik. Gunakan tanda @ di depan kode untuk mengambil nilainya. Contoh: <b>@c1 * 0.1</b> atau <b>(@c1 + @c2) / 2</b>. Referensi dapat mengambil kolom dari bagian produksi, pesanan, maupun marketplace pada gramasi yang sama.</p>
+ <p class="small">Rumus menghasilkan nominal rupiah. Hindari referensi melingkar. Kolom persentase marketplace tanpa rumus dihitung dari harga jual.</p>
+</section>
+
+<div class="toolbar">
+ <button class="primary" id="save">Simpan data</button>
+ <button class="secondary" id="backup">Backup JSON</button>
+ <button class="secondary" id="restore">Restore JSON</button>
+ <button class="secondary" id="pdf">Simpan PDF</button>
+</div>
+<input id="restoreFile" type="file" accept="application/json" hidden>
+<p class="small">Data disimpan pada browser perangkat ini. Backup secara berkala untuk memindahkan data ke perangkat lain.</p>
+<footer class="small" style="text-align:center;margin:24px">GO PULPER · PULANG PERGI COFFEE</footer>
+</main>
+
+<script>
+const STORE="goPulperV2";
+let data={products:[],selectedProduct:null,selectedSize:null};
+let nextId=1;
+const sections=["production","order","fees"];
+const $=id=>document.getElementById(id);
+const money=n=>"Rp"+Math.round(Number(n)||0).toLocaleString("id-ID");
+const uid=()=>"c"+(nextId++);
+const starter=()=>({
+ id:"s"+Date.now()+Math.random(),
+ grams:200,price:0,qty:1,
+ production:[
+  {key:uid(),name:"Bahan baku kopi",value:0,formula:""},
+  {key:uid(),name:"Biaya roasting",value:0,formula:""},
+  {key:uid(),name:"Packing produk",value:0,formula:""},
+  {key:uid(),name:"Biaya operasional",value:0,formula:""}
+ ],
+ order:[{key:uid(),name:"Packing pengiriman",value:0,formula:""}],
+ fees:[
+  {key:uid(),name:"Admin marketplace",value:0,type:"percent",formula:""},
+  {key:uid(),name:"Biaya layanan",value:0,type:"percent",formula:""}
+ ]
+});
+function currentProduct(){return data.products.find(p=>p.id===data.selectedProduct)}
+function currentSize(){const p=currentProduct();return p&&p.sizes.find(s=>s.id===data.selectedSize)}
+function persist(){try{localStorage.setItem(STORE,JSON.stringify(data))}catch(e){alert("Penyimpanan gagal. Silakan backup data.")}}
+function newProduct(name){
+ const p={id:"p"+Date.now()+Math.random(),name,sizes:[starter()]};
+ data.products.push(p);data.selectedProduct=p.id;data.selectedSize=p.sizes[0].id;
+}
+function init(){
+ try{const old=JSON.parse(localStorage.getItem(STORE));if(old&&old.products?.length){data=old;}}
+ catch(e){}
+ if(!data.products.length)newProduct("Produk pertama");
+ data.selectedProduct ||=data.products[0].id;
+ data.selectedSize ||=currentProduct()?.sizes[0]?.id;
+ render();
+}
+function render(){
+ const p=currentProduct(),s=currentSize();
+ $("productSelect").innerHTML=data.products.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join("");
+ $("productSelect").value=p?.id||"";
+ $("sizeSelect").innerHTML=(p?.sizes||[]).map(x=>`<option value="${x.id}">${x.grams} gram</option>`).join("");
+ $("sizeSelect").value=s?.id||"";
+ if(!s)return;
+ $("qty").value=s.qty;$("price").value=s.price;
+ sections.forEach(sec=>{
+  $(sec).innerHTML=s[sec].map((r,i)=>`
+   <div class="row ${sec==="fees"?"fee":""}" data-section="${sec}" data-index="${i}">
+    <input data-field="name" aria-label="Nama biaya" value="${esc(r.name)}" placeholder="Nama biaya">
+    ${sec==="fees"?`<select data-field="type"><option value="percent" ${r.type==="percent"?"selected":""}>%</option><option value="nominal" ${r.type==="nominal"?"selected":""}>Rp</option></select>`:""}
+    <input data-field="value" type="number" min="0" value="${Number(r.value)||0}" placeholder="Nilai">
+    <button class="danger" data-remove="${sec}" data-index="${i}">×</button>
+   </div>
+   <div class="formula"><div class="key">Kode referensi: @${r.key}</div>
+    <input data-formula="${sec}" data-index="${i}" value="${esc(r.formula||"")}" placeholder="Rumus opsional, contoh: @c1 * 0.1">
+   </div>`).join("");
+ });
+ calculate();
+ persist();
+}
+function esc(v){return String(v??"").replaceAll("&","&amp;").replaceAll('"',"&quot;").replaceAll("<","&lt;").replaceAll(">","&gt;")}
+function addCost(sec){
+ const s=currentSize();if(!s)return;
+ s[sec].push({key:uid(),name:"Biaya baru",value:0,type:sec==="fees"?"nominal":undefined,formula:""});
+ render();
+}
+function evaluate(s){
+ const all=sections.flatMap(sec=>s[sec].map(r=>({...r,section:sec})));
+ const byKey=Object.fromEntries(all.map(r=>[r.key,r]));
+ const cache={},errors=[];
+ function get(key,stack=[]){
+  if(cache[key]!==undefined)return cache[key];
+  const r=byKey[key];if(!r)throw Error("Kode @"+key+" tidak ditemukan");
+  if(stack.includes(key))throw Error("Rumus melingkar pada @"+key);
+  let result;
+  if(r.formula?.trim()){
+   let expr=r.formula.replace(/@([a-zA-Z0-9_]+)/g,(_,k)=>`vars["${k}"]`);
+   if(!/^[0-9+\-*/().\s\[\]"_a-zA-Z]+$/.test(expr))throw Error("Karakter rumus tidak valid");
+   const vars=new Proxy({}, {get:(_,k)=>get(String(k),[...stack,key])});
+   result=Function("vars",'"use strict";return ('+expr+')')(vars);
+  }else if(r.section==="fees"&&r.type==="percent"){
+   result=(Number(s.price)||0)*(Number(r.value)||0)/100;
+  }else result=Number(r.value)||0;
+  if(!Number.isFinite(result))throw Error("Hasil rumus bukan angka valid");
+  cache[key]=result;return result;
+ }
+ let sums={production:0,order:0,fees:0};
+ all.forEach(r=>{try{sums[r.section]+=get(r.key)}catch(e){errors.push(r.name+": "+e.message)}});
+ return {sums,errors};
+}
+function calculate(){
+ const s=currentSize();if(!s)return;
+ s.price=Number($("price").value)||0;s.qty=Math.max(1,Number($("qty").value)||1);
+ const {sums,errors}=evaluate(s);
+ const hpp=sums.production,modal=hpp+sums.order+sums.fees;
+ const profit=s.price-modal,margin=s.price?profit/s.price*100:0;
+ $("hpp").textContent=money(hpp);$("orderResult").textContent=money(sums.order);
+ $("feeResult").textContent=money(sums.fees);$("modal").textContent=money(modal);
+ $("profit").textContent=money(profit);$("margin").textContent=margin.toFixed(2)+"%";
+ $("allProfit").textContent=money(profit*s.qty);$("revenue").textContent=money(s.price*s.qty);
+ $("formulaErrors").textContent=errors.length?"Periksa rumus: "+errors.join(" · "):"";
+}
+document.addEventListener("input",e=>{
+ const s=currentSize();if(!s)return;
+ const row=e.target.closest("[data-section]");
+ if(row){
+  const sec=row.dataset.section,i=Number(row.dataset.index),r=s[sec][i],field=e.target.dataset.field;
+  if(field)r[field]=field==="value"?Number(e.target.value)||0:e.target.value;
+ }
+ const f=e.target.dataset.formula;
+ if(f)s[f][Number(e.target.dataset.index)].formula=e.target.value;
+ if(e.target.id==="price")s.price=Number(e.target.value)||0;
+ if(e.target.id==="qty")s.qty=Math.max(1,Number(e.target.value)||1);
+ calculate();persist();
+});
+document.addEventListener("change",e=>{
+ const s=currentSize();if(!s)return;
+ const row=e.target.closest("[data-section]");
+ if(row&&e.target.dataset.field){const r=s[row.dataset.section][Number(row.dataset.index)];r[e.target.dataset.field]=e.target.value;calculate();persist();}
+});
+document.addEventListener("click",e=>{
+ const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.add){addCost(b.dataset.add);return}
+ if(b.dataset.remove){
+  const s=currentSize();s[b.dataset.remove].splice(Number(b.dataset.index),1);render();return;
+ }
+});
+$("productSelect").onchange=()=>{data.selectedProduct=$("productSelect").value;data.selectedSize=currentProduct().sizes[0].id;render()};
+$("sizeSelect").onchange=()=>{data.selectedSize=$("sizeSelect").value;render()};
+$("addProduct").onclick=()=>{const n=prompt("Nama produk baru:");if(n?.trim()){newProduct(n.trim());render()}};
+$("renameProduct").onclick=()=>{const p=currentProduct(),n=prompt("Nama produk:",p.name);if(n?.trim()){p.name=n.trim();render()}};
+$("deleteProduct").onclick=()=>{if(data.products.length<2)return alert("Minimal harus ada satu produk.");if(confirm("Hapus produk ini beserta semua gramasi?")){data.products=data.products.filter(p=>p.id!==data.selectedProduct);data.selectedProduct=data.products[0].id;data.selectedSize=data.products[0].sizes[0].id;render()}};
+$("addSize").onclick=()=>{const raw=prompt("Masukkan gramasi baru (gram):","500"),g=Number(raw);if(g>0){const s=starter();s.grams=g;currentProduct().sizes.push(s);data.selectedSize=s.id;render()}};
+$("renameSize").onclick=()=>{const s=currentSize(),g=Number(prompt("Gramasi baru:",s.grams));if(g>0){s.grams=g;render()}};
+$("deleteSize").onclick=()=>{const p=currentProduct();if(p.sizes.length<2)return alert("Minimal harus ada satu gramasi.");if(confirm("Hapus gramasi ini?")){p.sizes=p.sizes.filter(s=>s.id!==data.selectedSize);data.selectedSize=p.sizes[0].id;render()}};
+$("save").onclick=()=>{persist();alert("Data Go Pulper V2 berhasil disimpan.")};
+$("backup").onclick=()=>{persist();const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="go-pulper-v2-backup.json";a.click();URL.revokeObjectURL(url)};
+$("restore").onclick=()=>$("restoreFile").click();
+$("restoreFile").onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const d=JSON.parse(await file.text());if(!Array.isArray(d.products)||!d.products.length)throw Error();data=d;data.selectedProduct ||=data.products[0].id;data.selectedSize ||=data.products[0].sizes[0].id;persist();render();alert("Backup berhasil dipulihkan.")}catch(err){alert("File backup tidak valid.")}e.target.value=""};
+$("pdf").onclick=()=>window.print();
+init();
+</script>
+</body>
+</html>
